@@ -98,6 +98,14 @@ crossAngle = 30;
 // If selected, the length of the endcap piece. Used as a foot or stopper.
 endcapLength = 40;
 
+// Overlap used where two solids would otherwise meet on exactly the same plane
+// or exactly tangent. Faces that touch without overlapping are ambiguous: CGAL
+// reports the result as a possible non-manifold, and Manifold silently leaves a
+// tangent contact as two separate solids. Solids that should join are sunk into
+// each other by this much, and cuts run this far past the surface they break
+// through. Derived from thickness so it stays proportional at any model scale.
+overlap = thickness/100;
+
 // Function to total leg diameter.
 function legDia() = dowelDia+thickness*2;
 
@@ -187,16 +195,21 @@ module dowelhole(length, offsetScrew, teardrop, stopper){
             
             // Screw hole countersinks on top and bottom    
 
-            translate([(legDia()+screwDepth/2)*sin(180-screwAngle)/2,(legDia()+screwDepth/2)*cos(180-screwAngle)/2,offsetScrew]) {
+            // The pocket starts overlap proud of the outer surface and ends overlap
+            // past the dowel bore, so it pierces both instead of meeting the bore
+            // on a coincident face when screwDepth is 0.
+            pocketRadius = legDia()/2 + screwDepth/4 + overlap;
+            pocketDepth = thickness - screwDepth + overlap*2;
+            translate([pocketRadius*sin(180-screwAngle),pocketRadius*cos(180-screwAngle),offsetScrew]) {
                 rotate([0,90,90+screwAngle]){
                     if(screwEnableCS == 1){
-                        cylinder(h=thickness-screwDepth, d1 = thickness*2+screwDia, d2 = screwDia);
+                        cylinder(h=pocketDepth, d1 = thickness*2+screwDia, d2 = screwDia);
                     }
                     if(screwEnableCB == 1){
-                        cylinder(h=thickness-screwDepth, d=screwCBDia);
+                        cylinder(h=pocketDepth, d=screwCBDia);
                     }
                 }
-            }    
+            }
         }    
     }
 
@@ -412,8 +425,8 @@ module connector(){
         if (ribSize > 0 && vertAngle == 0 && ribSize < legLength - legDia()/2 && horzAngleListNum <= 0) {
             for(legNum = [1:1:legNum]){ 
                 rotate([0,0,270+legHorzAngle*(legNum+0.5)]) {
-                    translate([legDia()/2 - thickness/2, 0 ,legDia()/2 - (flatTopEnable == 1 ? flatTopDepth : 0)]) {   
-                        rib(ribSize); // Rib feature
+                    translate([legDia()/2 - thickness/2, 0 ,legDia()/2 - (flatTopEnable == 1 ? flatTopDepth : 0) - overlap]) {
+                        rib(ribSize); // Rib feature, sunk into the body so its base fuses instead of sitting coincident
                     }
                 }
             }
@@ -422,8 +435,8 @@ module connector(){
         else if (ribSize > 0 && vertAngle == 0 && ribSize < legLength - legDia()/2 && horzAngleListNum > 0) {
             for(legNum = [0:1:horzAngleListNum-1]){ 
                 rotate([0,0,270+horzAngleList[legNum]]) {
-                    translate([legDia()/2 - thickness/2, 0 ,legDia()/2 - (flatTopEnable == 1 ? flatTopDepth : 0)]) {   
-                        rib(ribSize); // Rib feature
+                    translate([legDia()/2 - thickness/2, 0 ,legDia()/2 - (flatTopEnable == 1 ? flatTopDepth : 0) - overlap]) {
+                        rib(ribSize); // Rib feature, sunk into the body so its base fuses instead of sitting coincident
                     }
                 }
             }
